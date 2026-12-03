@@ -17,7 +17,7 @@ jobs:
       - name: Rust tests
         run: |
           cargo test --manifest-path daemon/Cargo.toml --locked
-          cargo clippy --manifest-path daemon/Cargo.toml --locked -- -D warnings || echo "::warning::clippy reported issues"
+          cargo clippy --manifest-path daemon/Cargo.toml --locked -- -D warnings
 
   gui:
     runs-on: ubuntu-24.04

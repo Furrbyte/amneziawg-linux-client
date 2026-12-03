@@ -91,7 +91,7 @@ fn settings_flag(key: &str) -> bool {
     text.lines()
         .filter_map(|l| l.split_once('='))
         .find(|(k, _)| k.trim().eq_ignore_ascii_case(key))
-        .map_or(false, |(_, v)| matches!(v.trim().to_ascii_lowercase().as_str(), "true" | "yes" | "1" | "on"))
+        .is_some_and(|(_, v)| matches!(v.trim().to_ascii_lowercase().as_str(), "true" | "yes" | "1" | "on"))
 }
 
 pub fn kernel_module_state() -> &'static str {

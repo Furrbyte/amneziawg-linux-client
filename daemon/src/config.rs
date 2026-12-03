@@ -87,7 +87,7 @@ impl Config {
     }
 
     pub fn has_scripts(&self) -> bool {
-        self.interface().map_or(false, |i| i.entries.iter().any(|e| SCRIPTS.contains(&e.key)))
+        self.interface().is_some_and(|i| i.entries.iter().any(|e| SCRIPTS.contains(&e.key)))
     }
 
     pub fn private_key(&self) -> Option<&str> {
@@ -230,7 +230,7 @@ fn is_hostname(s: &str) -> bool {
 fn is_endpoint(s: &str) -> bool {
     let (host_ok, port) = if let Some(rest) = s.strip_prefix('[') {
         match rest.split_once("]:") {
-            Some((h, p)) => (h.split('%').next().map_or(false, |a| a.parse::<std::net::Ipv6Addr>().is_ok()), p),
+            Some((h, p)) => (h.split('%').next().is_some_and(|a| a.parse::<std::net::Ipv6Addr>().is_ok()), p),
             None => return false,
         }
     } else {
@@ -239,7 +239,7 @@ fn is_endpoint(s: &str) -> bool {
             None => return false,
         }
     };
-    host_ok && parse_uint(port, 65535).map_or(false, |p| p > 0)
+    host_ok && parse_uint(port, 65535).is_some_and(|p| p > 0)
 }
 
 fn validate_entry(kind: SectionKind, key: &str, v: &str) -> Result<(), String> {
@@ -262,7 +262,7 @@ fn validate_entry(kind: SectionKind, key: &str, v: &str) -> Result<(), String> {
         (SectionKind::Interface, "FwMark") => {
             let ok = v.eq_ignore_ascii_case("off")
                 || parse_uint(v, u32::MAX as u64).is_some()
-                || v.strip_prefix("0x").map_or(false, |h| u32::from_str_radix(h, 16).is_ok());
+                || v.strip_prefix("0x").is_some_and(|h| u32::from_str_radix(h, 16).is_ok());
             if ok { Ok(()) } else { bad("must be a number or \"off\"") }
         }
         (SectionKind::Interface, "MTU") => match parse_uint(v, 9200) {
