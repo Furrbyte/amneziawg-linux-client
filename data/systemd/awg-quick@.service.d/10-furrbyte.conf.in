@@ -1,0 +1,4 @@
+# Furrbyte AmneziaWG: make awg-quick find our resolvconf shim, which uses
+# systemd-resolved when available and falls back to editing /etc/resolv.conf.
+[Service]
+Environment=PATH=@LIBEXEC_DIR@:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin

@@ -1,0 +1,11 @@
+[Unit]
+Description=Furrbyte AmneziaWG service socket
+Documentation=https://github.com/Furrbyte/amneziawg-linux-client
+
+[Socket]
+ListenStream=/run/furrbyte-amneziawg.sock
+SocketMode=0666
+RemoveOnStop=yes
+
+[Install]
+WantedBy=sockets.target

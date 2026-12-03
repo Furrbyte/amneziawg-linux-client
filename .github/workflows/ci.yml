@@ -1,0 +1,39 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  daemon:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust tests
+        run: |
+          cargo test --manifest-path daemon/Cargo.toml --locked
+          cargo clippy --manifest-path daemon/Cargo.toml --locked -- -D warnings || echo "::warning::clippy reported issues"
+
+  gui:
+    runs-on: ubuntu-24.04
+    container: debian:trixie
+    steps:
+      - name: Install build dependencies
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends build-essential cmake ninja-build git ca-certificates \
+            qt6-base-dev qt6-declarative-dev zlib1g-dev cargo rustc
+      - uses: actions/checkout@v4
+      - name: Build
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON -DCMAKE_INSTALL_PREFIX=/usr
+          cmake --build build
+      - name: Unit tests
+        run: QT_QPA_PLATFORM=offscreen ctest --test-dir build --output-on-failure
+      - name: Install (staging)
+        run: DESTDIR=$PWD/stage cmake --install build && find stage -type f | sort

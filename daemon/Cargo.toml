@@ -1,0 +1,18 @@
+[package]
+name = "furrbyte-awgd"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.80"
+license = "MIT OR Apache-2.0"
+description = "Privileged AmneziaWG tunnel service for the Furrbyte AmneziaWG desktop client"
+repository = "https://github.com/Furrbyte/amneziawg-linux-client"
+
+[dependencies]
+libc = "0.2"
+serde_json = "1"
+
+[profile.release]
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

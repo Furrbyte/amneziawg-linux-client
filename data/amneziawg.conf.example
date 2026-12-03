@@ -1,0 +1,8 @@
+# /etc/furrbyte/amneziawg.conf — policy for furrbyte-awgd (copy this file there to change defaults)
+[General]
+# Allow PreUp/PostUp/PreDown/PostDown in tunnel configs. They run as root,
+# so only enable this if every config comes from a trusted source.
+AllowScripts=false
+# Allow several tunnels to be active at once (default: activating one
+# tunnel deactivates the others, like the Windows client).
+MultipleTunnels=false

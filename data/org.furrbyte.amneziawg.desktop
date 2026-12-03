@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Name=AmneziaWG
+GenericName=VPN Client
+GenericName[ru]=VPN-клиент
+Comment=Manage AmneziaWG (WireGuard with obfuscation) tunnels
+Comment[ru]=Управление туннелями AmneziaWG (WireGuard с обфускацией)
+Exec=furrbyte-amneziawg %U
+Icon=org.furrbyte.amneziawg
+Terminal=false
+Categories=Network;Security;Qt;KDE;
+Keywords=vpn;wireguard;amnezia;awg;tunnel;
+Keywords[ru]=vpn;впн;wireguard;амнезия;amnezia;туннель;
+StartupNotify=true
+SingleMainWindow=true

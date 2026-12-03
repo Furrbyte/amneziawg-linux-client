@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC
+ "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<policyconfig>
+  <vendor>Furrbyte Linux</vendor>
+  <vendor_url>https://github.com/Furrbyte/amneziawg-linux-client</vendor_url>
+  <icon_name>org.furrbyte.amneziawg</icon_name>
+
+  <!-- Tunnel names, state and traffic counters (no secrets). -->
+  <action id="org.furrbyte.amneziawg.view">
+    <description>View AmneziaWG tunnels and their status</description>
+    <description xml:lang="ru">Просмотр туннелей AmneziaWG и их состояния</description>
+    <message>Authentication is required to view AmneziaWG tunnels.</message>
+    <message xml:lang="ru">Для просмотра туннелей AmneziaWG требуется аутентификация.</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>yes</allow_active>
+    </defaults>
+  </action>
+
+  <!-- Connecting/disconnecting existing tunnels, like NetworkManager connections. -->
+  <action id="org.furrbyte.amneziawg.toggle">
+    <description>Connect or disconnect AmneziaWG tunnels</description>
+    <description xml:lang="ru">Подключение и отключение туннелей AmneziaWG</description>
+    <message>Authentication is required to connect or disconnect an AmneziaWG tunnel.</message>
+    <message xml:lang="ru">Для подключения или отключения туннеля AmneziaWG требуется аутентификация.</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>yes</allow_active>
+    </defaults>
+  </action>
+
+  <!-- Importing, editing, exporting (reads private keys), deleting, start at boot. -->
+  <action id="org.furrbyte.amneziawg.manage">
+    <description>Manage AmneziaWG tunnel configurations</description>
+    <description xml:lang="ru">Управление конфигурациями туннелей AmneziaWG</description>
+    <message>Authentication is required to import, edit, export or delete AmneziaWG tunnels.</message>
+    <message xml:lang="ru">Для импорта, изменения, экспорта или удаления туннелей AmneziaWG требуется аутентификация.</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+  </action>
+</policyconfig>

@@ -1,0 +1,4 @@
+/build*/
+/daemon/target/
+/.cargo-home/
+*.user

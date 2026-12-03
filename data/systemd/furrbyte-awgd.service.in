@@ -1,0 +1,18 @@
+[Unit]
+Description=Furrbyte AmneziaWG tunnel service
+Documentation=https://github.com/Furrbyte/amneziawg-linux-client
+Requires=furrbyte-awgd.socket
+After=furrbyte-awgd.socket
+
+[Service]
+Type=simple
+ExecStart=@AWGD_PATH@
+Restart=on-failure
+RestartSec=2
+# The service manages network interfaces, routes, firewall marks and DNS.
+NoNewPrivileges=no
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+Also=furrbyte-awgd.socket
