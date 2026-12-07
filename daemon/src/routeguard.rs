@@ -443,30 +443,40 @@ fn firewall(r: &Runner, name: &str, family: Family, table: u32) -> Result<(), St
         .collect();
     if find_tool("nft").is_some() {
         let t = format!("wg-quick-{name}");
-        let mut s = format!(
+        let base = format!(
             "add table {pf} {t}\n\
              add chain {pf} {t} preraw {{ type filter hook prerouting priority -300; }}\n\
              add chain {pf} {t} premangle {{ type filter hook prerouting priority -150; }}\n\
              add chain {pf} {t} postmangle {{ type filter hook postrouting priority -150; }}\n"
         );
-        for a in &addrs {
-            s += &format!("add rule {pf} {t} preraw iifname != \"{name}\" {pf} daddr {a} fib saddr type != local drop\n");
-        }
+        // Anti-spoofing for the tunnel address (needs nft_fib).
+        let raw: String = addrs
+            .iter()
+            .map(|a| format!("add rule {pf} {t} preraw iifname != \"{name}\" {pf} daddr {a} fib saddr type != local drop\n"))
+            .collect();
+        // Replies get the tunnel's mark back, for strict rp_filter (needs CONFIG_NF_CONNTRACK_MARK).
         let ct = format!(
             "add rule {pf} {t} postmangle meta l4proto udp mark {table} ct mark set mark\n\
              add rule {pf} {t} premangle meta l4proto udp meta mark set ct mark\n"
         );
-        let out = r.cmd("nft", &["-f", "-"], Some(&format!("{s}{ct}")));
-        if out.ok() {
-            return Ok(());
+        // These rules only harden the setup; the routing above is what stops the loop.
+        // A kernel missing a module (e.g. updated but not rebooted) must not cost the tunnel.
+        for (rules, missing) in [
+            (format!("{raw}{ct}"), ""),
+            (ct.clone(), "anti-spoofing rule (nft fib)"),
+            (raw.clone(), "connection marks (strict rp_filter may drop replies)"),
+        ] {
+            let out = r.cmd("nft", &["-f", "-"], Some(&format!("{base}{rules}")));
+            if out.ok() {
+                if !missing.is_empty() {
+                    println!("[!] Skipped {missing}");
+                }
+                return Ok(());
+            }
+            println!("[!] nft: {}", out.output.lines().next().unwrap_or_default());
         }
-        // Kernels without CONFIG_NF_CONNTRACK_MARK reject "ct mark". Replies then
-        // pass only with loose or no rp_filter (systemd's default), which is still
-        // far better than a routing loop.
-        println!("[!] nft: {}", out.output.lines().next().unwrap_or_default());
-        println!("[!] Connection marks are unavailable; relying on loose reverse-path filtering");
-        let out = r.cmd("nft", &["-f", "-"], Some(&s));
-        return if out.ok() { Ok(()) } else { Err(format!("nft failed: {}", out.output)) };
+        println!("[!] No nft rules could be installed; routing works without them. Rebooting after a kernel update usually fixes this.");
+        return Ok(());
     }
     let tool = if family == Family::V4 { "iptables-restore" } else { "ip6tables-restore" };
     if find_tool(tool).is_none() {
@@ -484,11 +494,10 @@ fn firewall(r: &Runner, name: &str, family: Family, table: u32) -> Result<(), St
          -I PREROUTING -p udp -j CONNMARK --restore-mark {marker}\nCOMMIT\n"
     );
     let out = r.cmd(tool, &["-n"], Some(&s));
-    if out.ok() {
-        Ok(())
-    } else {
-        Err(format!("{tool} failed: {}", out.output))
+    if !out.ok() {
+        println!("[!] {tool}: {}; routing works without these rules", out.output.lines().next().unwrap_or_default());
     }
+    Ok(())
 }
 
 /// Called after awg-quick down (and after a failed start). Idempotent.
