@@ -209,6 +209,49 @@ def main():
     r = c.call("RemoveTunnel", name="awg-renamed")
     check("remove tunnel", r["ok"] and not os.path.exists("/etc/amnezia/amneziawg/awg-renamed.conf"), r)
     check("autostart cleaned up on remove", sh("systemctl is-enabled awg-quick@awg-renamed").stdout.strip() != "enabled")
+
+    # --- server inside AllowedIPs without a /0 (Windows-style 0.0.0.0/1, 128.0.0.0/1) ---
+    # The server is reached through the default route, as on a real network, and answers
+    # from its public address. awg-quick alone would route its own packets into the tunnel.
+    old_default = sh("ip route show default").stdout.strip()
+    sh("ip -n awgsrv addr add 198.51.100.2/32 dev lo; ip -n awgsrv route replace 10.99.0.0/24 dev veth-awgsrv src 198.51.100.2")
+    sh("ip netns exec awgsrv nft -f - <<'EOF'\ntable inet e2e { chain in { type filter hook input priority 0; "
+       "iifname \"veth-awgsrv\" icmp type echo-request drop; } }\nEOF")
+    sh("ip route replace default via 10.99.0.2 dev veth-awgcli")
+    halves = conf.replace("Endpoint = 10.99.0.2:51820", "Endpoint = 198.51.100.2:51820").replace(
+        "AllowedIPs = 0.0.0.0/0", "AllowedIPs = 0.0.0.0/1, 128.0.0.0/1")
+    check("import tunnel with split default routes", c.call("SaveTunnel", oldName="", newName="awg-halves", config=halves)["ok"])
+    c.events.clear()
+    c.call("SetTunnelActive", name="awg-halves", active=True)
+    ev = c.wait_event(lambda e: e.get("event") == "TunnelStateChanged" and e["name"] == "awg-halves" and (e["state"] == "active" or e["error"]), 60)
+    check("split-route tunnel becomes active", ev and ev["state"] == "active" and not ev["error"], ev)
+    rules = sh("ip -4 rule show").stdout
+    check("server pinned before awg-quick added routes",
+          "route-guard prepare" in sh("systemctl cat awg-quick@awg-halves").stdout
+          and "[#] ip -4 rule add to 198.51.100.2/32 table 51820" in sh("journalctl -u awg-quick@awg-halves -o cat").stdout)
+    check("tunnel routes moved behind an fwmark rule", "not from all fwmark 0xca6c lookup 51820" in rules
+          and "suppress_prefixlength 0" in rules, rules)
+    check("encrypted packets bypass the tunnel", "dev veth-awgcli" in sh("ip route get 198.51.100.2 mark 51820").stdout)
+    check("other traffic uses the tunnel", "dev awg-halves" in sh("ip route get 203.0.113.10").stdout)
+    ping = sh("ping -c 3 -W 2 203.0.113.10")
+    check("traffic flows with split default routes", ping.returncode == 0, ping.stdout[-200:])
+    tx = int((sh("awg show awg-halves transfer").stdout.split() or ["", "", "0"])[2])
+    check("no routing loop (tx stays small)", tx < 1_000_000, tx)
+    check("route guard is logged", "routing the tunnel's own traffic around it" in c.call("GetLog")["result"])
+    c.call("SetTunnelActive", name="awg-halves", active=False)
+    c.wait_event(lambda e: e.get("event") == "TunnelStateChanged" and e["name"] == "awg-halves" and e["state"] == "inactive", 60)
+    # "inactive" is reported once the interface is gone; ExecStopPost may still be running.
+    for _ in range(50):
+        rules = sh("ip -4 rule show").stdout
+        if "fwmark" not in rules:
+            break
+        time.sleep(0.2)
+    check("route guard cleaned up", "fwmark" not in rules and "suppress_prefixlength" not in rules
+          and "wg-quick-awg-halves" not in sh("nft list tables").stdout
+          and not os.path.exists("/run/furrbyte-amneziawg/route-guard/awg-halves"), rules)
+    c.call("RemoveTunnel", name="awg-halves")
+    sh(f"ip route replace {old_default}")
+    sh("ip netns exec awgsrv nft delete table inet e2e; ip -n awgsrv route replace 10.99.0.0/24 dev veth-awgsrv src 10.99.0.2")
     # --- unresolvable endpoint fails fast with awg's message -------------------
     nx = conf.replace("Endpoint = 10.99.0.2:51820", "Endpoint = no-such-host.invalid:51820")
     check("import tunnel with unknown host", c.call("SaveTunnel", oldName="", newName="awg-nx", config=nx)["ok"])

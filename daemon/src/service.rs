@@ -3,6 +3,7 @@
 
 use crate::config;
 use crate::process::{self, find_tool};
+use crate::routeguard;
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::fs;
@@ -328,12 +329,23 @@ impl Service {
                 Err(self.unit_output(name, since).unwrap_or(out.output))
             }
         } else {
+            if let Err(e) = routeguard::prepare(name) {
+                self.log(format!("[{name}] route guard: {e}"));
+            }
             let out = process::run(&awg_quick, &["up", name], None, CONNECT_TIMEOUT);
+            if !out.ok() {
+                routeguard::down(name, true);
+            }
             if out.ok() {
                 for l in out.output.lines() {
                     self.log(format!("[{name}] {l}"));
                 }
-                Ok(())
+                // systemd runs this from the awg-quick@ drop-in; here it is our job.
+                routeguard::up(name).map_err(|e| {
+                    routeguard::down(name, true);
+                    process::run(&awg_quick, &["down", name], None, Duration::from_secs(60));
+                    format!("Cannot route the tunnel's own traffic around it: {e}")
+                })
             } else if out.code.is_none() {
                 Err("Timed out while connecting. Check that the server is reachable and the endpoint is correct.".into())
             } else {
@@ -405,6 +417,7 @@ impl Service {
                 None => result = Err("awg-quick is not installed.".into()),
             }
         }
+        routeguard::down(name, true);
         self.set_pending(name, None);
         if result.is_ok() {
             self.log(format!("[{name}] Tunnel is down"));

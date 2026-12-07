@@ -50,6 +50,13 @@ systemctl start awg-quick@<name>  →  awg-quick  →  amneziawg.ko (or amneziaw
 - **DNS**: a `resolvconf` shim makes `awg-quick` use **systemd-resolved**. It sets per-link DNS with a
   `~.` routing domain, so lookups don't leak outside the tunnel. Without resolved it falls back to a
   real resolvconf, then to `/etc/resolv.conf`.
+- **Routing loops**: configs made for Windows often use `AllowedIPs = 0.0.0.0/1, 128.0.0.0/1` instead
+  of `0.0.0.0/0`. awg-quick puts those routes in the main table, so packets to the server go back into
+  the tunnel. The AmneziaWG kernel module has no loop check and re-encrypts them forever: gigabytes
+  "sent", 92 bytes received. When a server lies inside such routes, an `awg-quick@` drop-in
+  (`furrbyte-awgd --route-guard`) pins the path to the server before `awg-quick up`. It then moves
+  the tunnel routes into an fwmark table, the same way awg-quick handles `/0`. Full tunnels also need
+  `CONFIG_NF_CONNTRACK_MARK` in the kernel.
 - Hanging endpoint resolution is cut off after 45 s with a clear error, and an activation can be
   cancelled.
 
@@ -80,7 +87,7 @@ systemd-resolved DNS, editing a live tunnel, rename, start at boot, cancellation
 removal. Run it as root in a disposable systemd machine:
 
 ```sh
-tests/e2e/run.sh     # 49/49 checks
+tests/e2e/run.sh     # 59 checks
 ```
 
 ## Russian quick start

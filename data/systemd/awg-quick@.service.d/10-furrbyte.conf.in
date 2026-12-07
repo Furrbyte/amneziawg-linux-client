@@ -2,3 +2,8 @@
 # systemd-resolved when available and falls back to editing /etc/resolv.conf.
 [Service]
 Environment=PATH=@LIBEXEC_DIR@:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+# If a server lies inside AllowedIPs without a /0 (e.g. 0.0.0.0/1, 128.0.0.0/1),
+# route the tunnel's own UDP packets around it instead of into a loop.
+ExecStartPre=@AWGD_PATH@ --route-guard prepare %i
+ExecStartPost=@AWGD_PATH@ --route-guard up %i
+ExecStopPost=@AWGD_PATH@ --route-guard down %i

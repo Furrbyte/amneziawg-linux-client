@@ -8,12 +8,13 @@
 mod config;
 mod polkit;
 mod process;
+mod routeguard;
 mod server;
 mod service;
 
 fn main() {
-    let arg = std::env::args().nth(1);
-    match arg.as_deref() {
+    let args: Vec<String> = std::env::args().collect();
+    match args.get(1).map(String::as_str) {
         Some("--version") => {
             println!("furrbyte-awgd {}", env!("CARGO_PKG_VERSION"));
             return;
@@ -26,6 +27,14 @@ fn main() {
                 server::SOCKET_PATH
             );
             return;
+        }
+        Some("--route-guard") => {
+            // SAFETY: geteuid has no preconditions.
+            if unsafe { libc::geteuid() } != 0 {
+                eprintln!("--route-guard must run as root.");
+                std::process::exit(1);
+            }
+            std::process::exit(routeguard::main(&args[2..]));
         }
         Some(other) => {
             eprintln!("unknown argument: {other}");

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(furrbyte-amneziawg VERSION 0.1.0 LANGUAGES CXX)
+project(furrbyte-amneziawg VERSION 0.1.1 LANGUAGES CXX)
 
 include(GNUInstallDirs)
 include(CTest)
@@ -18,6 +18,7 @@ set(AWGD_PATH "${AWG_LIBEXEC_DIR}/furrbyte-awgd")
 if(BUILD_DAEMON)
     separate_arguments(_cargo_flags UNIX_COMMAND "${CARGO_FLAGS}")
     set(_awgd_bin "${CMAKE_CURRENT_BINARY_DIR}/cargo/release/furrbyte-awgd")
+    file(GLOB _awgd_sources CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/daemon/src/*.rs")
     add_custom_command(
         OUTPUT "${_awgd_bin}"
         COMMAND ${CMAKE_COMMAND} -E env
@@ -25,9 +26,7 @@ if(BUILD_DAEMON)
                 "CARGO_TARGET_DIR=${CMAKE_CURRENT_BINARY_DIR}/cargo"
                 ${CARGO} build --release ${_cargo_flags}
                 --manifest-path "${CMAKE_CURRENT_SOURCE_DIR}/daemon/Cargo.toml"
-        DEPENDS daemon/Cargo.toml daemon/Cargo.lock
-                daemon/src/main.rs daemon/src/config.rs daemon/src/polkit.rs
-                daemon/src/process.rs daemon/src/server.rs daemon/src/service.rs
+        DEPENDS daemon/Cargo.toml daemon/Cargo.lock ${_awgd_sources}
         COMMENT "Building furrbyte-awgd with cargo"
         VERBATIM)
     add_custom_target(furrbyte-awgd ALL DEPENDS "${_awgd_bin}")
