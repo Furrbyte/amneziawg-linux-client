@@ -563,6 +563,14 @@ pub fn main(args: &[String]) -> i32 {
                     let out = process::run(&q, &["down", name], None, Duration::from_secs(60));
                     println!("{}", out.output);
                 }
+            } else if failed {
+                // systemd already killed amneziawg-go, so the interface (and awg-quick's
+                // way back) is gone, but the tunnel's DNS is still configured: without
+                // systemd-resolved that is a rewritten /etc/resolv.conf and no DNS at all.
+                if let Some(rc) = find_tool("resolvconf") {
+                    println!("[#] resolvconf -d {name} -f");
+                    process::run(&rc, &["-d", name, "-f"], None, Duration::from_secs(15));
+                }
             }
             0
         }
